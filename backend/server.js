@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const mongoose = require('mongoose');
 
 const app = express();
+const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use(helmet());
@@ -21,12 +22,8 @@ mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/cursos_db')
 // Rotas
 app.use('/api/auth', require('./src/routes/auth'));
 app.use('/api/estoque', require('./src/routes/estoque'));
-app.use('/api/vendas', require('./src/routes/vendas'));
-app.use('/api/financeiro', require('./src/routes/financeiro'));
-app.use('/api/relatorios', require('./src/routes/relatorios'));
-app.use('/api/usuarios', require('./src/routes/usuarios'));
 
-// NOVAS ROTAS PARA CURSOS ONLINE
+// Rotas de Cursos Online
 app.use('/api/courses', require('./src/routes/courses'));
 app.use('/api/lessons', require('./src/routes/lessons'));
 app.use('/api/enrollments', require('./src/routes/enrollments'));
