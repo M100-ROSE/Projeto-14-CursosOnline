@@ -1,10 +1,10 @@
-# Plataforma de Cursos Online - Projeto 14
+﻿# Plataforma de Cursos Online - Projeto 14
 
 ## Descrição
 Plataforma completa de cursos online com módulos de **Cursos, Aulas, Alunos e Acompanhamento de Progresso**.
 
 ## Tecnologias
-- **Frontend:** React 18 + Bootstrap 5
+- **Frontend:** React 18 + CSS próprio
 - **Backend:** Node.js + Express + MongoDB (Mongoose)
 - **API:** RESTful com JWT
 - **Testes:** Jest + Supertest
