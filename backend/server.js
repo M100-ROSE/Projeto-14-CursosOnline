@@ -1,0 +1,50 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const mongoose = require('mongoose');
+
+const app = express();
+
+// Middleware
+app.use(helmet());
+app.use(cors());
+app.use(morgan('dev'));
+app.use(express.json());
+
+// Conexão com banco de dados
+mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/cursos_db')
+  .then(() => console.log('✅ Conectado ao MongoDB'))
+  .catch((err) => console.error('❌ Erro ao conectar ao MongoDB:', err));
+
+// Rotas
+app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/estoque', require('./src/routes/estoque'));
+app.use('/api/vendas', require('./src/routes/vendas'));
+app.use('/api/financeiro', require('./src/routes/financeiro'));
+app.use('/api/relatorios', require('./src/routes/relatorios'));
+app.use('/api/usuarios', require('./src/routes/usuarios'));
+
+// NOVAS ROTAS PARA CURSOS ONLINE
+app.use('/api/courses', require('./src/routes/courses'));
+app.use('/api/lessons', require('./src/routes/lessons'));
+app.use('/api/enrollments', require('./src/routes/enrollments'));
+app.use('/api/progress', require('./src/routes/progress'));
+
+// Rota de saúde
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'online', timestamp: new Date().toISOString() });
+});
+
+// Tratamento de erro
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ error: 'Erro interno do servidor' });
+});
+
+app.listen(PORT, () => {
+  console.log(`🚀 Servidor rodando na porta ${PORT}`);
+});
+
+module.exports = app;
