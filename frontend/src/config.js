@@ -1,78 +1,28 @@
 const config = {
-  "appName": "Cursos",
-  "description": "Cursos Online — cursos, aulas, alunos e acompanhamento de progresso.",
-  "tagline": "Educação online",
-  "resource": {
-    "route": "/cursos",
-    "listPath": "/api/courses",
-    "label": "Cursos",
-    "subtitle": "Catálogo de cursos",
-    "fields": [
-      {
-        "name": "title",
-        "label": "Título do curso",
-        "required": true
-      },
-      {
-        "name": "description",
-        "label": "Descrição"
-      },
-      {
-        "name": "credits",
-        "label": "Créditos",
-        "type": "number"
-      },
-      {
-        "name": "category",
-        "label": "Categoria",
-        "type": "select",
-        "options": [
-          "eletronico",
-          "moveis",
-          "alimentos",
-          "vestuario",
-          "oficina",
-          "outros"
-        ],
-        "default": "outros"
-      },
-      {
-        "name": "price",
-        "label": "Preço (R$)",
-        "type": "number"
-      }
+  appName: "Cursos Online",
+  description: "Cursos Online — cursos, aulas e cálculo de progresso.",
+  tagline: "Ensino a distância",
+  resource: {
+    route: "/cursos",
+    listPath: "/api/cursos",
+    label: "Cursos",
+    subtitle: "Cursos disponíveis",
+    fields: [
+      { name: "titulo", label: "Título", required: true },
+      { name: "categoria", label: "Categoria", required: true },
+      { name: "cargaHoraria", label: "Carga Horária", type: "number" },
+      { name: "preco", label: "Preço (R$)", type: "number" }
     ],
-    "columns": [
-      {
-        "key": "title",
-        "label": "Curso"
-      },
-      {
-        "key": "category",
-        "label": "Categoria"
-      },
-      {
-        "key": "credits",
-        "label": "Créditos"
-      },
-      {
-        "key": "price",
-        "label": "Preço"
-      }
+    columns: [
+      { key: "titulo", label: "Título" },
+      { key: "categoria", label: "Categoria" },
+      { key: "cargaHoraria", label: "Carga Horária" },
+      { key: "preco", label: "Preço" }
+    ],
+    cards: [
+      { label: "Módulos", value: "3", hint: "Cursos, aulas, progresso" },
+      { label: "Diferencial", value: "Progresso", hint: "cálculo de conclusão" }
     ]
-  },
-  "dashboardCards": [
-    {
-      "label": "Módulos",
-      "value": "4",
-      "hint": "Cursos, aulas, inscrições, progresso"
-    },
-    {
-      "label": "API",
-      "value": "REST",
-      "hint": "JWT + MongoDB"
-    }
-  ]
+  }
 };
-
 export default config;
