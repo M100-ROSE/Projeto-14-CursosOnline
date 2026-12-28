@@ -1,104 +1,99 @@
 const Inventory = require('../models/inventoryModel');
+const { httpError, toHttpException } = require('../utils/http');
+const { isValidObjectId, pick } = require('../utils/validation');
 
-// GET /api/estoque - Listar todos os itens
-exports.getAll = async (req, res) => {
-  try {
-    const { category, lowStock } = req.query;
-    
-    let query = {};
-    if (category) {
-      query.category = category;
-    }
-    
-    const inventories = await Inventory.find(query).sort({ name: 1 });
-    
-    // Filtrar itens com estoque baixo se solicitado
-    let filtered = inventories;
-    if (lowStock === 'true') {
-      filtered = inventories.filter(item => item.quantity <= item.minQuantity);
-    }
-    
-    res.json(filtered);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar itens' });
-  }
-};
+const INVENTORY_FIELDS = [
+  'name',
+  'sku',
+  'quantity',
+  'minQuantity',
+  'maxQuantity',
+  'unit',
+  'category',
+  'price',
+  'supplier',
+  'status',
+];
 
-// GET /api/estoque/:id - Buscar item por ID
-exports.getById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const item = await Inventory.findById(id);
-    if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+class EstoqueController {
+  async getAll(query) {
+    try {
+      const { category, lowStock } = query || {};
+      const filter = {};
+      if (category) filter.category = category;
+      const inventories = await Inventory.find(filter).sort({ name: 1 });
+      if (lowStock === 'true') {
+        return inventories.filter((item) => item.quantity <= item.minQuantity);
+      }
+      return inventories;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao listar itens');
     }
-    res.json(item);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar item' });
   }
-};
 
-// POST /api/estoque - Criar item
-exports.create = async (req, res) => {
-  try {
-    const itemData = req.body;
-    const item = new Inventory(itemData);
-    const saved = await item.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
+  async getById(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const item = await Inventory.findById(id);
+      if (!item) throw httpError(404, 'Item não encontrado');
+      return item;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao buscar item');
+    }
   }
-};
 
-// PUT /api/estoque/:id - Atualizar item
-exports.update = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    const item = await Inventory.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
-    if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+  async create(body) {
+    try {
+      const item = new Inventory(pick(body, INVENTORY_FIELDS));
+      return await item.save();
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao criar item');
     }
-    res.json(item);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// DELETE /api/estoque/:id - Remover item
-exports.remove = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const item = await Inventory.findByIdAndDelete(id);
-    if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+  async update(id, body) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const item = await Inventory.findByIdAndUpdate(id, pick(body, INVENTORY_FIELDS), {
+        new: true,
+        runValidators: true,
+      });
+      if (!item) throw httpError(404, 'Item não encontrado');
+      return item;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao atualizar item');
     }
-    res.json({ message: 'Item removido com sucesso' });
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover item' });
   }
-};
 
-// PUT /api/estoque/:id/stock - Atualizar estoque (entrada/saída)
-exports.updateStock = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { quantity } = req.body;
-    
-    if (quantity === undefined) {
-      return res.status(400).json({ error: 'Quantidade é obrigatória' });
+  async remove(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const item = await Inventory.findByIdAndDelete(id);
+      if (!item) throw httpError(404, 'Item não encontrado');
+      return { message: 'Item removido com sucesso' };
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao remover item');
     }
-    
-    const item = await Inventory.findById(id);
-    if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
-    }
-    
-    item.quantity = quantity;
-    item.lastStockUpdate = new Date();
-    const saved = await item.save();
-    res.json(saved);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao atualizar estoque' });
   }
-};
+
+  async updateStock(id, body) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const { quantity } = body || {};
+      if (quantity === undefined) throw httpError(400, 'Quantidade é obrigatória');
+      const numericQuantity = Number(quantity);
+      if (Number.isNaN(numericQuantity) || numericQuantity < 0) {
+        throw httpError(400, 'Quantidade deve ser um número maior ou igual a zero');
+      }
+      const item = await Inventory.findById(id);
+      if (!item) throw httpError(404, 'Item não encontrado');
+      item.quantity = numericQuantity;
+      item.lastStockUpdate = new Date();
+      return await item.save();
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao atualizar estoque');
+    }
+  }
+}
+
+module.exports = EstoqueController;

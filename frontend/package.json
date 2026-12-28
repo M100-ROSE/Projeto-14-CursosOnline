@@ -31,5 +31,5 @@
       "last 1 safari version"
     ]
   },
-  "description": "Cursos Online frontend"
+  "description": "Cursos Online frontend — catálogo de cursos com autenticação JWT."
 }

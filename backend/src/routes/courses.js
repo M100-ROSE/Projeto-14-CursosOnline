@@ -1,21 +1,30 @@
-const express = require('express');
-const router = express.Router();
-const courseController = require('../controllers/courseController');
-const authMiddleware = require('../middleware/auth');
+require('reflect-metadata');
+const { Controller, Get, Post, Put, Delete, UseGuards } = require('@nestjs/common');
+const CourseController = require('../controllers/courseController');
+const AuthGuard = require('../middleware/auth');
+const {
+  applyMethod,
+  bodyParam,
+  idParam,
+  queryParam,
+} = require('../utils/routeDecorators');
+
+Controller('api/courses')(CourseController);
+UseGuards(AuthGuard)(CourseController);
 
 // GET /api/courses - Listar cursos
-router.get('/', authMiddleware, courseController.list);
+applyMethod(CourseController, 'list', Get(), [queryParam(0)]);
 
 // GET /api/courses/:id - Buscar curso por ID
-router.get('/:id', authMiddleware, courseController.getById);
+applyMethod(CourseController, 'getById', Get(':id'), [idParam(0)]);
 
 // POST /api/courses - Criar curso
-router.post('/', authMiddleware, courseController.create);
+applyMethod(CourseController, 'create', Post(), [bodyParam(0)]);
 
 // PUT /api/courses/:id - Atualizar curso
-router.put('/:id', authMiddleware, courseController.update);
+applyMethod(CourseController, 'update', Put(':id'), [idParam(0), bodyParam(1)]);
 
 // DELETE /api/courses/:id - Remover curso
-router.delete('/:id', authMiddleware, courseController.remove);
+applyMethod(CourseController, 'remove', Delete(':id'), [idParam(0)]);
 
-module.exports = router;
+module.exports = CourseController;

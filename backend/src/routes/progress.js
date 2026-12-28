@@ -1,21 +1,30 @@
-const express = require('express');
-const router = express.Router();
-const progressController = require('../controllers/progressController');
-const authMiddleware = require('../middleware/auth');
+require('reflect-metadata');
+const { Controller, Get, Post, Put, Delete, UseGuards } = require('@nestjs/common');
+const ProgressController = require('../controllers/progressController');
+const AuthGuard = require('../middleware/auth');
+const {
+  applyMethod,
+  bodyParam,
+  idParam,
+  queryParam,
+} = require('../utils/routeDecorators');
+
+Controller('api/progress')(ProgressController);
+UseGuards(AuthGuard)(ProgressController);
 
 // GET /api/progress - Listar progresso
-router.get('/', authMiddleware, progressController.list);
+applyMethod(ProgressController, 'list', Get(), [queryParam(0)]);
 
 // GET /api/progress/:id - Buscar progresso por ID
-router.get('/:id', authMiddleware, progressController.getById);
+applyMethod(ProgressController, 'getById', Get(':id'), [idParam(0)]);
 
-// POST /api/progress - Criar/atualizar progresso
-router.post('/', authMiddleware, progressController.create);
+// POST /api/progress - Criar progresso de um aluno em uma aula
+applyMethod(ProgressController, 'create', Post(), [bodyParam(0)]);
 
 // PUT /api/progress/:id - Atualizar progresso
-router.put('/:id', authMiddleware, progressController.update);
+applyMethod(ProgressController, 'update', Put(':id'), [idParam(0), bodyParam(1)]);
 
 // DELETE /api/progress/:id - Remover progresso
-router.delete('/:id', authMiddleware, progressController.remove);
+applyMethod(ProgressController, 'remove', Delete(':id'), [idParam(0)]);
 
-module.exports = router;
+module.exports = ProgressController;

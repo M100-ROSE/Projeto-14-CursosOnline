@@ -1,21 +1,30 @@
-const express = require('express');
-const router = express.Router();
-const enrollmentController = require('../controllers/enrollmentController');
-const authMiddleware = require('../middleware/auth');
+require('reflect-metadata');
+const { Controller, Get, Post, Put, Delete, UseGuards } = require('@nestjs/common');
+const EnrollmentController = require('../controllers/enrollmentController');
+const AuthGuard = require('../middleware/auth');
+const {
+  applyMethod,
+  bodyParam,
+  idParam,
+  queryParam,
+} = require('../utils/routeDecorators');
+
+Controller('api/enrollments')(EnrollmentController);
+UseGuards(AuthGuard)(EnrollmentController);
 
 // GET /api/enrollments - Listar inscrições
-router.get('/', authMiddleware, enrollmentController.list);
+applyMethod(EnrollmentController, 'list', Get(), [queryParam(0)]);
 
 // GET /api/enrollments/:id - Buscar inscrição por ID
-router.get('/:id', authMiddleware, enrollmentController.getById);
+applyMethod(EnrollmentController, 'getById', Get(':id'), [idParam(0)]);
 
 // POST /api/enrollments - Criar inscrição
-router.post('/', authMiddleware, enrollmentController.create);
+applyMethod(EnrollmentController, 'create', Post(), [bodyParam(0)]);
 
 // PUT /api/enrollments/:id - Atualizar inscrição
-router.put('/:id', authMiddleware, enrollmentController.update);
+applyMethod(EnrollmentController, 'update', Put(':id'), [idParam(0), bodyParam(1)]);
 
 // DELETE /api/enrollments/:id - Remover inscrição
-router.delete('/:id', authMiddleware, enrollmentController.remove);
+applyMethod(EnrollmentController, 'remove', Delete(':id'), [idParam(0)]);
 
-module.exports = router;
+module.exports = EnrollmentController;

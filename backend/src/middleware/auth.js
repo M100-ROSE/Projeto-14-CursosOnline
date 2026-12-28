@@ -1,21 +1,38 @@
-﻿const jwt = require('jsonwebtoken');
+﻿const { Injectable, HttpException } = require('@nestjs/common');
+const jwt = require('jsonwebtoken');
+const { getJwtSecret } = require('../utils/jwtSecret');
 
-const authMiddleware = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Token não fornecido' });
-  }
-  
-  const token = authHeader.split(' ')[1];
-  
-  try {
-    const decoded = jwt.verify(token, (process.env.JWT_SECRET || 'dev-secret-portfolio'));
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Token inválido ou expirado' });
-  }
-};
+class AuthGuard {
+  canActivate(context) {
+    const request = context.switchToHttp().getRequest();
+    const authHeader = request.headers.authorization;
 
-module.exports = authMiddleware;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      throw new HttpException({ error: 'Token não fornecido' }, 401);
+    }
+
+    const token = authHeader.slice(7).trim();
+    if (!token) {
+      throw new HttpException({ error: 'Token não fornecido' }, 401);
+    }
+
+    let secret;
+    try {
+      secret = getJwtSecret();
+    } catch (error) {
+      throw new HttpException({ error: 'JWT_SECRET não configurado' }, 500);
+    }
+
+    try {
+      request.user = jwt.verify(token, secret);
+    } catch (error) {
+      throw new HttpException({ error: 'Token inválido ou expirado' }, 401);
+    }
+
+    return true;
+  }
+}
+
+Injectable()(AuthGuard);
+
+module.exports = AuthGuard;
