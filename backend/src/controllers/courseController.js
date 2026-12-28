@@ -1,77 +1,79 @@
 const Course = require('../models/courseModel');
+const { httpError, toHttpException } = require('../utils/http');
+const { isValidObjectId, pick } = require('../utils/validation');
 
-// GET /api/courses - Listar cursos (com filtro opcional por categoria)
-exports.list = async (req, res) => {
-  try {
-    const { category } = req.query;
-    let query = {};
-    if (category) {
-      query.category = category;
-    }
-    const courses = await Course.find(query).sort({ createdAt: -1 });
-    res.json(courses);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar cursos' });
-  }
-};
+const COURSE_FIELDS = [
+  'title',
+  'description',
+  'startDate',
+  'endDate',
+  'credits',
+  'category',
+  'price',
+  'instructorId',
+];
 
-// GET /api/courses/:id - Buscar curso por ID
-exports.getById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const course = await Course.findById(id);
-    if (!course) {
-      return res.status(404).json({ error: 'Curso não encontrado' });
+class CourseController {
+  async list(query) {
+    try {
+      const { category } = query || {};
+      const filter = {};
+      if (category) filter.category = category;
+      return await Course.find(filter).sort({ createdAt: -1 });
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao listar cursos');
     }
-    res.json(course);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar curso' });
   }
-};
 
-// POST /api/courses - Criar curso
-exports.create = async (req, res) => {
-  try {
-    const courseData = req.body;
-    if (!courseData.title || !String(courseData.title).trim()) {
-      return res.status(400).json({ error: 'Título do curso é obrigatório' });
+  async getById(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const course = await Course.findById(id);
+      if (!course) throw httpError(404, 'Curso não encontrado');
+      return course;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao buscar curso');
     }
-    const course = new Course(courseData);
-    const saved = await course.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// PUT /api/courses/:id - Atualizar curso
-exports.update = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    const course = await Course.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    });
-    if (!course) {
-      return res.status(404).json({ error: 'Curso não encontrado' });
+  async create(body) {
+    try {
+      const courseData = pick(body, COURSE_FIELDS);
+      if (!courseData.title || !String(courseData.title).trim()) {
+        throw httpError(400, 'Título do curso é obrigatório');
+      }
+      const course = new Course(courseData);
+      return await course.save();
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao criar curso');
     }
-    res.json(course);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// DELETE /api/courses/:id - Remover curso
-exports.remove = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const course = await Course.findByIdAndDelete(id);
-    if (!course) {
-      return res.status(404).json({ error: 'Curso não encontrado' });
+  async update(id, body) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const updateData = pick(body, COURSE_FIELDS);
+      const course = await Course.findByIdAndUpdate(id, updateData, {
+        new: true,
+        runValidators: true,
+      });
+      if (!course) throw httpError(404, 'Curso não encontrado');
+      return course;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao atualizar curso');
     }
-    res.json({ message: 'Curso removido com sucesso' });
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover curso' });
   }
-};
+
+  async remove(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const course = await Course.findByIdAndDelete(id);
+      if (!course) throw httpError(404, 'Curso não encontrado');
+      return { message: 'Curso removido com sucesso' };
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao remover curso');
+    }
+  }
+}
+
+module.exports = CourseController;

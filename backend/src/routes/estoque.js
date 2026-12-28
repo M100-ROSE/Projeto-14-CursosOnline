@@ -1,13 +1,33 @@
-const express = require('express');
-const router = express.Router();
-const { getAll, getById, create, update, remove, updateStock } = require('../controllers/estoqueController');
-const authMiddleware = require('../middleware/auth');
+require('reflect-metadata');
+const { Controller, Get, Post, Put, Delete, UseGuards } = require('@nestjs/common');
+const EstoqueController = require('../controllers/estoqueController');
+const AuthGuard = require('../middleware/auth');
+const {
+  applyMethod,
+  bodyParam,
+  idParam,
+  queryParam,
+} = require('../utils/routeDecorators');
 
-router.get('/', authMiddleware, getAll);
-router.get('/:id', authMiddleware, getById);
-router.post('/', authMiddleware, create);
-router.put('/:id', authMiddleware, update);
-router.delete('/:id', authMiddleware, remove);
-router.put('/:id/stock', authMiddleware, updateStock);
+Controller('api/estoque')(EstoqueController);
+UseGuards(AuthGuard)(EstoqueController);
 
-module.exports = router;
+// GET /api/estoque - Listar itens
+applyMethod(EstoqueController, 'getAll', Get(), [queryParam(0)]);
+
+// GET /api/estoque/:id - Buscar item por ID
+applyMethod(EstoqueController, 'getById', Get(':id'), [idParam(0)]);
+
+// POST /api/estoque - Criar item
+applyMethod(EstoqueController, 'create', Post(), [bodyParam(0)]);
+
+// PUT /api/estoque/:id - Atualizar item
+applyMethod(EstoqueController, 'update', Put(':id'), [idParam(0), bodyParam(1)]);
+
+// DELETE /api/estoque/:id - Remover item
+applyMethod(EstoqueController, 'remove', Delete(':id'), [idParam(0)]);
+
+// PUT /api/estoque/:id/stock - Atualizar quantidade em estoque
+applyMethod(EstoqueController, 'updateStock', Put(':id/stock'), [idParam(0), bodyParam(1)]);
+
+module.exports = EstoqueController;

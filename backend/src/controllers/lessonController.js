@@ -1,86 +1,90 @@
 const Lesson = require('../models/lessonModel');
+const { httpError, toHttpException } = require('../utils/http');
+const { isValidObjectId, pick } = require('../utils/validation');
 
-// GET /api/lessons - Listar aulas (com filtros opcionais por curso)
-exports.list = async (req, res) => {
-  try {
-    const { courseId } = req.query;
-    let query = {};
-    if (courseId) {
-      query.courseId = courseId;
-    }
-    const lessons = await Lesson.find(query).sort({ createdAt: 1 });
-    res.json(lessons);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar aulas' });
-  }
-};
+const LESSON_FIELDS = [
+  'title',
+  'courseId',
+  'videoUrl',
+  'text',
+  'pdf',
+  'type',
+  'durationMinutes',
+];
+const LESSON_TYPES = ['video', 'texto', 'pdf'];
 
-// GET /api/lessons/:id - Buscar aula por ID
-exports.getById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const lesson = await Lesson.findById(id);
-    if (!lesson) {
-      return res.status(404).json({ error: 'Aula não encontrada' });
+class LessonController {
+  async list(query) {
+    try {
+      const { courseId } = query || {};
+      const filter = {};
+      if (courseId) filter.courseId = courseId;
+      return await Lesson.find(filter).sort({ createdAt: 1 });
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao listar aulas');
     }
-    res.json(lesson);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar aula' });
   }
-};
 
-// POST /api/lessons - Criar aula (video, texto ou PDF)
-exports.create = async (req, res) => {
-  try {
-    const data = req.body;
-    if (!data.title || !String(data.title).trim()) {
-      return res.status(400).json({ error: 'Título da aula é obrigatório' });
+  async getById(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const lesson = await Lesson.findById(id);
+      if (!lesson) throw httpError(404, 'Aula não encontrada');
+      return lesson;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao buscar aula');
     }
-    if (!data.courseId) {
-      return res.status(400).json({ error: 'courseId é obrigatório' });
-    }
-    if (!data.type || !['video', 'texto', 'pdf'].includes(data.type)) {
-      return res.status(400).json({ error: 'type deve ser video, texto ou pdf' });
-    }
-    const lesson = new Lesson(data);
-    const saved = await lesson.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// PUT /api/lessons/:id - Atualizar aula
-exports.update = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    if (updateData.type && !['video', 'texto', 'pdf'].includes(updateData.type)) {
-      return res.status(400).json({ error: 'type deve ser video, texto ou pdf' });
+  async create(body) {
+    try {
+      const data = pick(body, LESSON_FIELDS);
+      if (!data.title || !String(data.title).trim()) {
+        throw httpError(400, 'Título da aula é obrigatório');
+      }
+      if (!data.courseId) throw httpError(400, 'courseId é obrigatório');
+      if (!isValidObjectId(data.courseId)) throw httpError(400, 'courseId inválido');
+      if (!data.type || !LESSON_TYPES.includes(data.type)) {
+        throw httpError(400, 'type deve ser video, texto ou pdf');
+      }
+      const lesson = new Lesson(data);
+      return await lesson.save();
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao criar aula');
     }
-    const lesson = await Lesson.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    });
-    if (!lesson) {
-      return res.status(404).json({ error: 'Aula não encontrada' });
-    }
-    res.json(lesson);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// DELETE /api/lessons/:id - Remover aula
-exports.remove = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const lesson = await Lesson.findByIdAndDelete(id);
-    if (!lesson) {
-      return res.status(404).json({ error: 'Aula não encontrada' });
+  async update(id, body) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const updateData = pick(body, LESSON_FIELDS);
+      if (updateData.type && !LESSON_TYPES.includes(updateData.type)) {
+        throw httpError(400, 'type deve ser video, texto ou pdf');
+      }
+      if (updateData.courseId && !isValidObjectId(updateData.courseId)) {
+        throw httpError(400, 'courseId inválido');
+      }
+      const lesson = await Lesson.findByIdAndUpdate(id, updateData, {
+        new: true,
+        runValidators: true,
+      });
+      if (!lesson) throw httpError(404, 'Aula não encontrada');
+      return lesson;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao atualizar aula');
     }
-    res.json({ message: 'Aula removida com sucesso' });
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover aula' });
   }
-};
+
+  async remove(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const lesson = await Lesson.findByIdAndDelete(id);
+      if (!lesson) throw httpError(404, 'Aula não encontrada');
+      return { message: 'Aula removida com sucesso' };
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao remover aula');
+    }
+  }
+}
+
+module.exports = LessonController;

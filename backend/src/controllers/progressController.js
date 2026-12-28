@@ -1,102 +1,91 @@
 const Progress = require('../models/progressModel');
+const { httpError, toHttpException } = require('../utils/http');
+const { isValidObjectId, pick } = require('../utils/validation');
 
-// GET /api/progress - Listar progresso (com filtros opcionais por studentId, courseId, lessonId)
-exports.list = async (req, res) => {
-  try {
-    const { studentId, courseId, lessonId } = req.query;
-    const filter = {};
-    if (studentId) {
-      filter.studentId = studentId;
-    }
-    if (courseId) {
-      filter.courseId = courseId;
-    }
-    if (lessonId) {
-      filter.lessonId = lessonId;
-    }
-    const progresses = await Progress.find(filter).sort({ updatedAt: -1 });
-    res.json(progresses);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar progresso' });
-  }
-};
+const PROGRESS_FIELDS = ['studentId', 'courseId', 'lessonId', 'completed', 'percentage'];
 
-// GET /api/progress/:id - Buscar progresso por ID
-exports.getById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const progress = await Progress.findById(id);
-    if (!progress) {
-      return res.status(404).json({ error: 'Progresso não encontrado' });
-    }
-    res.json(progress);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar progresso' });
+function normalizePercentage(value) {
+  const number = Number(value);
+  if (Number.isNaN(number)) {
+    throw httpError(400, 'percentage deve ser numérico');
   }
-};
+  return Math.min(100, Math.max(0, number));
+}
 
-// POST /api/progress - Criar/atualizar progresso de um aluno em uma aula
-exports.create = async (req, res) => {
-  try {
-    const { studentId, courseId, lessonId } = req.body;
-    if (!studentId) {
-      return res.status(400).json({ error: 'studentId é obrigatório' });
+class ProgressController {
+  async list(query) {
+    try {
+      const { studentId, courseId, lessonId } = query || {};
+      const filter = {};
+      if (studentId) filter.studentId = studentId;
+      if (courseId) filter.courseId = courseId;
+      if (lessonId) filter.lessonId = lessonId;
+      return await Progress.find(filter).sort({ updatedAt: -1 });
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao listar progresso');
     }
-    if (!courseId) {
-      return res.status(400).json({ error: 'courseId é obrigatório' });
-    }
-    if (!lessonId) {
-      return res.status(400).json({ error: 'lessonId é obrigatório' });
-    }
-    const data = { studentId, courseId, lessonId };
-    if (data.completed !== undefined) {
-      data.completed = !!data.completed;
-    }
-    if (data.percentage !== undefined) {
-      data.percentage = Math.min(100, Math.max(0, Number(data.percentage)));
-    }
-    const progress = new Progress(data);
-    const saved = await progress.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// PUT /api/progress/:id - Atualizar progresso
-exports.update = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    if (updateData.percentage !== undefined) {
-      updateData.percentage = Math.min(100, Math.max(0, Number(updateData.percentage)));
+  async getById(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const progress = await Progress.findById(id);
+      if (!progress) throw httpError(404, 'Progresso não encontrado');
+      return progress;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao buscar progresso');
     }
-    if (updateData.completed !== undefined) {
-      updateData.completed = !!updateData.completed;
-    }
-    const progress = await Progress.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    });
-    if (!progress) {
-      return res.status(404).json({ error: 'Progresso não encontrado' });
-    }
-    res.json(progress);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// DELETE /api/progress/:id - Remover progresso
-exports.remove = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const progress = await Progress.findByIdAndDelete(id);
-    if (!progress) {
-      return res.status(404).json({ error: 'Progresso não encontrado' });
+  async create(body) {
+    try {
+      const { studentId, courseId, lessonId, completed, percentage } = body || {};
+      if (!studentId) throw httpError(400, 'studentId é obrigatório');
+      if (!courseId) throw httpError(400, 'courseId é obrigatório');
+      if (!lessonId) throw httpError(400, 'lessonId é obrigatório');
+      const data = { studentId, courseId, lessonId };
+      if (completed !== undefined) data.completed = !!completed;
+      if (percentage !== undefined) {
+        data.percentage = normalizePercentage(percentage);
+      }
+      const progress = new Progress(data);
+      return await progress.save();
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao criar progresso');
     }
-    res.json({ message: 'Progresso removido com sucesso' });
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover progresso' });
   }
-};
+
+  async update(id, body) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const updateData = pick(body, PROGRESS_FIELDS);
+      if (updateData.percentage !== undefined) {
+        updateData.percentage = normalizePercentage(updateData.percentage);
+      }
+      if (updateData.completed !== undefined) {
+        updateData.completed = !!updateData.completed;
+      }
+      const progress = await Progress.findByIdAndUpdate(id, updateData, {
+        new: true,
+        runValidators: true,
+      });
+      if (!progress) throw httpError(404, 'Progresso não encontrado');
+      return progress;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao atualizar progresso');
+    }
+  }
+
+  async remove(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const progress = await Progress.findByIdAndDelete(id);
+      if (!progress) throw httpError(404, 'Progresso não encontrado');
+      return { message: 'Progresso removido com sucesso' };
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao remover progresso');
+    }
+  }
+}
+
+module.exports = ProgressController;

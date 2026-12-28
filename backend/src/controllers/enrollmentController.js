@@ -1,84 +1,74 @@
 const Enrollment = require('../models/enrollmentModel');
+const { httpError, toHttpException } = require('../utils/http');
+const { isValidObjectId, pick } = require('../utils/validation');
 
-// GET /api/enrollments - Listar inscrições (com filtros opcionais por courseId)
-exports.list = async (req, res) => {
-  try {
-    const { courseId } = req.query;
-    const filter = {};
-    if (courseId) {
-      filter.courseId = courseId;
-    }
-    const enrollments = await Enrollment.find(filter).sort({ createdAt: -1 });
-    res.json(enrollments);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar inscrições' });
-  }
-};
+const ENROLLMENT_FIELDS = ['studentId', 'courseId', 'role', 'enrolledAt'];
 
-// GET /api/enrollments/:id - Buscar inscrição por ID
-exports.getById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const enrollment = await Enrollment.findById(id);
-    if (!enrollment) {
-      return res.status(404).json({ error: 'Inscrição não encontrada' });
+class EnrollmentController {
+  async list(query) {
+    try {
+      const { courseId } = query || {};
+      const filter = {};
+      if (courseId) filter.courseId = courseId;
+      return await Enrollment.find(filter).sort({ createdAt: -1 });
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao listar inscrições');
     }
-    res.json(enrollment);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar inscrição' });
   }
-};
 
-// POST /api/enrollments - Criar inscrição (aluno em curso)
-exports.create = async (req, res) => {
-  try {
-    const { studentId, courseId } = req.body;
-    if (!studentId) {
-      return res.status(400).json({ error: 'studentId é obrigatório' });
+  async getById(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const enrollment = await Enrollment.findById(id);
+      if (!enrollment) throw httpError(404, 'Inscrição não encontrada');
+      return enrollment;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao buscar inscrição');
     }
-    if (!courseId) {
-      return res.status(400).json({ error: 'courseId é obrigatório' });
-    }
-    const existing = await Enrollment.findOne({ studentId, courseId });
-    if (existing) {
-      return res.status(400).json({ error: 'Aluno já está inscrito neste curso' });
-    }
-    const enrollment = new Enrollment({ studentId, courseId });
-    const saved = await enrollment.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// PUT /api/enrollments/:id - Atualizar inscrição (por exemplo, alterar role)
-exports.update = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    const enrollment = await Enrollment.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    });
-    if (!enrollment) {
-      return res.status(404).json({ error: 'Inscrição não encontrada' });
+  async create(body) {
+    try {
+      const { studentId, courseId, role } = body || {};
+      if (!studentId) throw httpError(400, 'studentId é obrigatório');
+      if (!courseId) throw httpError(400, 'courseId é obrigatório');
+      if (!isValidObjectId(studentId) || !isValidObjectId(courseId)) {
+        throw httpError(400, 'studentId e courseId devem ser IDs válidos');
+      }
+      const existing = await Enrollment.findOne({ studentId, courseId });
+      if (existing) throw httpError(400, 'Aluno já está inscrito neste curso');
+      const enrollment = new Enrollment({ studentId, courseId, role });
+      return await enrollment.save();
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao criar inscrição');
     }
-    res.json(enrollment);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
   }
-};
 
-// DELETE /api/enrollments/:id - Remover inscrição
-exports.remove = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const enrollment = await Enrollment.findByIdAndDelete(id);
-    if (!enrollment) {
-      return res.status(404).json({ error: 'Inscrição não encontrada' });
+  async update(id, body) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const updateData = pick(body, ENROLLMENT_FIELDS);
+      const enrollment = await Enrollment.findByIdAndUpdate(id, updateData, {
+        new: true,
+        runValidators: true,
+      });
+      if (!enrollment) throw httpError(404, 'Inscrição não encontrada');
+      return enrollment;
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao atualizar inscrição');
     }
-    res.json({ message: 'Inscrição removida com sucesso' });
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover inscrição' });
   }
-};
+
+  async remove(id) {
+    try {
+      if (!isValidObjectId(id)) throw httpError(400, 'ID inválido');
+      const enrollment = await Enrollment.findByIdAndDelete(id);
+      if (!enrollment) throw httpError(404, 'Inscrição não encontrada');
+      return { message: 'Inscrição removida com sucesso' };
+    } catch (error) {
+      throw toHttpException(error, 'Erro ao remover inscrição');
+    }
+  }
+}
+
+module.exports = EnrollmentController;
