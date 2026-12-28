@@ -1,9 +1,18 @@
+require('dotenv').config();
+require('reflect-metadata');
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('./src/app.module');
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors();
-  await app.listen(process.env.PORT || 5000);
+  const port = process.env.PORT || 5000;
+  await app.listen(port);
+  console.log('Servidor rodando na porta ' + port);
 }
-bootstrap();
-module.exports = { NestFactory, AppModule };
+
+if (require.main === module) {
+  bootstrap();
+}
+
+module.exports = { bootstrap, AppModule };
